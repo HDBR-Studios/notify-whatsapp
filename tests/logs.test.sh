@@ -11,7 +11,7 @@ import yaml
 
 with open(sys.argv[1], encoding="utf-8") as arquivo:
     passo = yaml.safe_load(arquivo)["runs"]["steps"][0]
-    assert not any("head_commit" in valor for valor in passo["env"].values())
+    assert not any("head_commit" in valor or "runner." in valor for valor in passo["env"].values())
     print(passo["run"])
 PY
 
@@ -56,11 +56,11 @@ printf '%s\n' '{"head_commit":{"author":{"name":"synthetic-author"},"message":"s
 provar() {
   local fase="$1" http="$2" curl_exit="$3" diagnostico="$4" log
   : > "$tmp/chamada"
-  log=$(env -i PATH="$tmp:/usr/bin:/bin" HOME="$tmp" RUNNER_TEMP="$tmp" \
+  log=$(env -i PATH="$tmp:/usr/bin:/bin" HOME="$tmp" RUNNER_TEMP="${5:-$tmp}" \
     STATUS="$fase" HTTP_CODE="$http" CURL_EXIT="$curl_exit" CHAMADA="$tmp/chamada" \
     UAZAPI_BASE_URL=https://provider.invalid UAZAPI_TOKEN=synthetic-token GROUP_JID=synthetic-group \
     EVENT_NAME=workflow_dispatch GITHUB_EVENT_PATH="$tmp/event.json" \
-    RUNNER_ENVIRONMENT_=github-hosted RUNNER_NAME_=synthetic-runner RUN_ID=1 RUN_ATTEMPT=1 \
+    RUNNER_ENVIRONMENT=github-hosted RUNNER_NAME=synthetic-runner RUN_ID=1 RUN_ATTEMPT=1 \
     bash --noprofile --norc -eo pipefail "$tmp/action.sh" 2>&1)
   if [[ ! -s "$tmp/chamada" || "$log" != "[notify-whatsapp] status=$fase $diagnostico" ]]; then
     printf 'Falha: envio ou diagnóstico inesperado em %s (%s/%s).\n' "$fase" "$http" "$curl_exit" >&2
@@ -73,4 +73,5 @@ for fase in start success failure; do
   provar "$fase" 503 0 'http=503'
   provar "$fase" 000 6 'curl_exit=6'
 done
-printf '9 cenários: saída sanitizada, payload preservado e falhas não bloqueantes.\n'
+provar start 200 0 'http=200' "$tmp/sem-diretorio"
+printf '10 cenários: saída sanitizada, payload preservado e falhas não bloqueantes.\n'

@@ -47,22 +47,6 @@ runs:
         SERVER_URL: ${{ github.server_url }}
         API_URL: ${{ github.api_url }}
         RUN_ID: ${{ github.run_id }}
-        # 🖥️ ONDE O DEPLOY RODOU — o motivo destes quatro campos existirem.
-        #
-        # Os deploys da frota pedem `runs-on: [self-hosted, linux, arm64, hdbr]`:
-        # isso é um LABEL, não uma máquina. O mesmo job cai no guzz hoje e num
-        # macpro-runner amanhã, e o aviso saía idêntico nos dois casos — sem
-        # dizer sequer se o trabalho foi para o GitHub ou para uma máquina nossa.
-        # Quando um runner nosso adoece (disco cheio, Atenas starvando), o aviso
-        # não ajudava a achar a máquina: era preciso abrir o run no GitHub.
-        #
-        # `runner.environment` é `github-hosted` ou `self-hosted`, e vem do
-        # próprio runner (>= 2.293). Runner antigo devolve vazio — por isso há
-        # heurística pelo nome (o hosted se chama "GitHub Actions <n>") abaixo.
-        RUNNER_ENVIRONMENT_: ${{ runner.environment }}
-        RUNNER_NAME_: ${{ runner.name }}
-        RUNNER_OS_: ${{ runner.os }}
-        RUNNER_ARCH_: ${{ runner.arch }}
         EVENT_NAME: ${{ github.event_name }}
         ACTOR: ${{ github.actor }}
         RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -80,14 +64,16 @@ runs:
         fi
 
         # --- Onde rodou ------------------------------------------------------
-        RUNNER_KIND="$RUNNER_ENVIRONMENT_"
+        # Variáveis nativas: não replique dados do runner no cabeçalho do passo.
+        RUNNER_KIND="${RUNNER_ENVIRONMENT:-}"
+        RUNNER_LABEL="${RUNNER_NAME:-}"
         if [ -z "$RUNNER_KIND" ]; then
-          case "$RUNNER_NAME_" in
+          case "$RUNNER_LABEL" in
             "GitHub Actions"*) RUNNER_KIND="github-hosted" ;;
             *)                 RUNNER_KIND="self-hosted" ;;
           esac
         fi
-        RUNNER_SPEC="$RUNNER_OS_/$RUNNER_ARCH_"
+        RUNNER_SPEC="${RUNNER_OS:-}/${RUNNER_ARCH:-}"
 
         # ⚠️ O RUNNER DESTE STEP NÃO É, NECESSARIAMENTE, O DO DEPLOY.
         #
@@ -117,7 +103,7 @@ runs:
         if [ -n "$RUNNERS_OURS" ]; then
           # Nome do runner = a máquina da frota (zeus-groupanel-1,
           # macpro-runner-3...). É ele que diz para onde ir quando dá ruim.
-          if [ "$RUNNER_KIND" != "github-hosted" ] && [ "$RUNNERS_OURS" = "$RUNNER_NAME_" ]; then
+          if [ "$RUNNER_KIND" != "github-hosted" ] && [ "$RUNNERS_OURS" = "$RUNNER_LABEL" ]; then
             RUNNER_LINE=$(printf "\n🖥️ %s · nosso (%s)" "$RUNNERS_OURS" "$RUNNER_SPEC")
           else
             RUNNER_LINE=$(printf "\n🖥️ %s · nosso" "$RUNNERS_OURS")
@@ -127,7 +113,7 @@ runs:
         elif [ "$RUNNER_KIND" = "github-hosted" ]; then
           RUNNER_LINE=$(printf "\n🖥️ GitHub-hosted (%s)" "$RUNNER_SPEC")
         else
-          RUNNER_LINE=$(printf "\n🖥️ %s · nosso (%s)" "$RUNNER_NAME_" "$RUNNER_SPEC")
+          RUNNER_LINE=$(printf "\n🖥️ %s · nosso (%s)" "$RUNNER_LABEL" "$RUNNER_SPEC")
         fi
 
         # --- Quem disparou ---------------------------------------------------
@@ -211,7 +197,7 @@ runs:
         NOW=$(date +%s)
         DURATION_LINE=""
         if [ "$STATUS" = "start" ]; then
-          echo "$NOW" > "$STAMP" 2>/dev/null
+          echo "$NOW" 2>/dev/null > "$STAMP"
         else
           STARTED=""
           if [ -f "$STAMP" ]; then

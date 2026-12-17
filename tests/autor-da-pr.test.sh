@@ -83,7 +83,7 @@ roda() {
     BRANCH=staging SHA="$SHA_MERGE" REPO=o/r SERVER_URL=https://github.com \
     API_URL=https://api.github.com RUN_ID=1 RUN_ATTEMPT=1 EVENT_NAME=push \
     ACTOR=HDBR GITHUB_EVENT_PATH="$TMP/event.json" \
-    RUNNER_NAME_="GitHub Actions 1" RUNNER_OS_=Linux RUNNER_ARCH_=X64 \
+    RUNNER_NAME="GitHub Actions 1" RUNNER_OS=Linux RUNNER_ARCH=X64 \
     "${ambiente[@]}" bash --noprofile --norc -eo pipefail "$TMP/run.sh" > "$TMP/action.log" 2>&1
   mensagem=$(jq -er '.text' "$TMP/payload.json")
   local linha
