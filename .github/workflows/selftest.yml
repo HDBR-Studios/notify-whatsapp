@@ -1,11 +1,8 @@
 name: Self-test (não envia nada)
 
-# Prova a mensagem NO AMBIENTE REAL, sem mandar WhatsApp.
-#
-# Os testes que se rodam na mão simulam `runner.environment`, `runner.name` e
-# a API — ou seja, provam o shell e não o Actions. Este workflow roda a action
-# de verdade e deixa a mensagem montada no log. `uazapi_base_url` vazia faz a
-# action sair ANTES do curl: nada chega em grupo nenhum.
+# Exercita a action no GitHub Actions sem enviar WhatsApp.
+# Os testes offline verificam o payload interceptado. Aqui, a URL vazia pula
+# o envio ao provedor e a mensagem não aparece no log.
 #
 # Os três jobs cobrem as três formas que a frota usa:
 #   hosted      — fatura-hub, prompt-pages-funnel (ubuntu-latest)
@@ -26,7 +23,7 @@ permissions:
 
 jobs:
   hosted:
-    name: hosted (deve dizer GitHub-hosted)
+    name: GitHub-hosted
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -53,7 +50,7 @@ jobs:
   # caminho "máquina nossa" é exercitado de verdade a cada deploy do iHub, do
   # groupanel-v2 e do studio-app.
   nosso:
-    name: nosso (deve dizer o nome da máquina)
+    name: Self-hosted
     if: inputs.com_runner_nosso
     runs-on: ["hdbr-ci"]
     timeout-minutes: 5

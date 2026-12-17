@@ -188,9 +188,6 @@ runs:
             if [ -n "$PR_MERGER_LOGIN" ] && [ "$PR_MERGER_LOGIN" != "$PR_AUTOR_LOGIN" ]; then
               AUTHOR="$AUTHOR · mergeado por $(primeiro_nome "$PR_MERGER_LOGIN")"
             fi
-            echo "[notify-whatsapp] autor da PR #$PR_N: $PR_AUTOR_LOGIN (merge: ${PR_MERGER_LOGIN:-?})"
-          else
-            echo "[notify-whatsapp] PR deste commit não encontrada (push direto, ou token sem 'pull-requests: read'); autor = commit"
           fi
         fi
         case "$EVENT_NAME" in
@@ -275,7 +272,7 @@ runs:
             fi
             ;;
           *)
-            echo "[notify-whatsapp] status inválido: $STATUS"
+            echo "[notify-whatsapp] status inválido"
             exit 0
             ;;
         esac
@@ -295,25 +292,24 @@ runs:
           "$SHA_SHORT" "$BRANCH" "$AUTHOR" "$MAQUINA" "$EXTRA" "$TRIGGER_LINE" \
           "$LINKS")
 
-        # A mensagem vai para o log: o grupo de destino mora num secret, então
-        # sem isto o repositório fica mudo sobre o que foi enviado.
-        echo "[notify-whatsapp] mensagem montada:"
-        printf '%s\n' "$TEXT"
-
-        PAYLOAD=$(jq -n --arg n "$GROUP_JID" --arg t "$TEXT" '{number:$n, text:$t, linkPreview:false}')
-
         if [ -z "$UAZAPI_BASE_URL" ]; then
           echo "[notify-whatsapp] UAZAPI_BASE_URL não configurada (org variable ou repo variable)"
           exit 0
         fi
 
-        HTTP_CODE=$(curl -sS -o /tmp/notify_resp.json -w "%{http_code}" -X POST "$UAZAPI_BASE_URL/send/text" \
+        if ! PAYLOAD=$(jq -n --arg n "$GROUP_JID" --arg t "$TEXT" '{number:$n, text:$t, linkPreview:false}' 2>/dev/null); then
+          printf '[notify-whatsapp] status=%s erro=payload\n' "$STATUS"
+          exit 0
+        fi
+
+        # Descarte o corpo sem gravá-lo e não imprima o erro bruto do curl.
+        if HTTP_CODE=$(curl -q -s -o /dev/null -w '%{http_code}' -X POST "$UAZAPI_BASE_URL/send/text" \
           -H "Content-Type: application/json" \
           -H "token: $UAZAPI_TOKEN" \
-          -d "$PAYLOAD")
-
-        echo "[notify-whatsapp] status=$STATUS http=$HTTP_CODE runner=$RUNNER_NAME_ ($RUNNER_KIND)"
-        cat /tmp/notify_resp.json 2>/dev/null || true
-        echo ""
-        # non-blocking: notification failure must NOT fail the workflow
+          -d "$PAYLOAD" 2>/dev/null); then
+          printf '[notify-whatsapp] status=%s http=%s\n' "$STATUS" "$HTTP_CODE"
+        else
+          printf '[notify-whatsapp] status=%s curl_exit=%d\n' "$STATUS" "$?"
+        fi
+        # Falha na notificação não derruba o workflow.
         exit 0

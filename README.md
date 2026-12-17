@@ -102,7 +102,7 @@ Composite GitHub Action que envia notificação de deploy para um grupo WhatsApp
 
 - **Non-blocking**: se a UAZAPI falhar ou a `uazapi_base_url` não estiver configurada, o action sai com `exit 0` (não derruba o workflow)
 - **Sem link preview**: a mensagem é enviada com `linkPreview: false`
-- **Logs**: imprime a mensagem montada, o status HTTP, a resposta da UAZAPI e o runner usado. O grupo de destino mora num secret — sem esse log o repositório fica mudo sobre o que foi enviado e para onde
+- **Logs**: registra a fase e o status HTTP, ou o código de saída do `curl` em falha de transporte. Descarta o corpo da resposta e não registra o texto, o payload, o destino nem o token. Um status HTTP indica a resposta do provedor, não confirma a entrega da mensagem.
 
 ## Testes
 
