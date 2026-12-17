@@ -47,6 +47,12 @@ case "$path" in
 esac
 STUB
 chmod +x "$TMP/bin/curl"
+cat > "$TMP/bin/git" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == 'log -1 --pretty=%s' ]] || exit 1
+printf '%s\n' 'assunto sintético do checkout'
+STUB
+chmod +x "$TMP/bin/git"
 
 SHA_MERGE=21e3469ede1d6218db381802726a73a65defb5ba
 mkdir -p "$TMP/fx"
@@ -74,8 +80,12 @@ roda() {
       *) ambiente+=("$config") ;;
     esac
   done
-  jq -n --arg author "$entrada_autor" --arg message "$entrada_commit" \
-    '{head_commit: {author: {name: $author}, message: $message}}' > "$TMP/event.json"
+  if [[ -z "$entrada_autor" && -z "$entrada_commit" ]]; then
+    printf '{}\n' > "$TMP/event.json"
+  else
+    jq -n --arg author "$entrada_autor" --arg message "$entrada_commit" \
+      '{head_commit: {author: {name: $author}, message: $message}}' > "$TMP/event.json"
+  fi
   : > "$TMP/payload.json"
   env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$TMP" RUNNER_TEMP="$TMP" \
     STUB_LOG="$TMP/stub.log" STUB_DIR="$TMP/fx" STUB_PAYLOAD="$TMP/payload.json" \
@@ -134,6 +144,10 @@ roda "merged_by ausente: cai para o actor do push" \
 roda "workflow_dispatch: sem busca de PR" \
   "@HDBR" \
   EVENT_NAME=workflow_dispatch AUTHOR="" COMMIT_MSG=""
+if ! grep -Fxq '> assunto sintético do checkout' <<< "$ULTIMA_MENSAGEM"; then
+  echo 'FALHA workflow_dispatch sem commit não usou o fallback'
+  FALHAS=$((FALHAS + 1))
+fi
 if grep -q '/pulls' "$TMP/stub.log"; then
   echo "FALHA workflow_dispatch consultou PR"; FALHAS=$((FALHAS + 1))
 fi

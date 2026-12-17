@@ -55,7 +55,7 @@ runs:
         SHA_SHORT=$(echo "$SHA" | cut -c1-7)
         # Leia o evento aqui para não expor metadados no cabeçalho env do runner.
         AUTHOR=$(jq -r '.head_commit.author.name // empty' "$GITHUB_EVENT_PATH" 2>/dev/null)
-        COMMIT_FIRST=$(jq -r '(.head_commit.message // "") | split("\n")[0]' "$GITHUB_EVENT_PATH" 2>/dev/null)
+        COMMIT_FIRST=$(jq -r '((.head_commit.message // "") | split("\n")[0]) // empty' "$GITHUB_EVENT_PATH" 2>/dev/null)
         RUN_URL="$SERVER_URL/$REPO/actions/runs/$RUN_ID"
         if [ "$BRANCH" = "main" ]; then
           ENV_LABEL="🚀 Produção"
