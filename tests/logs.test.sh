@@ -10,7 +10,9 @@ import sys
 import yaml
 
 with open(sys.argv[1], encoding="utf-8") as arquivo:
-    print(yaml.safe_load(arquivo)["runs"]["steps"][0]["run"])
+    passo = yaml.safe_load(arquivo)["runs"]["steps"][0]
+    assert not any("head_commit" in valor for valor in passo["env"].values())
+    print(passo["run"])
 PY
 
 cat > "$tmp/curl" <<'STUB'
@@ -35,8 +37,8 @@ while (($#)); do
   shift
 done
 [[ "$url" == 'https://provider.invalid/send/text' && "$token" == "token: $UAZAPI_TOKEN" ]] || exit 93
-jq -e --arg grupo "$GROUP_JID" --arg texto "$COMMIT_MSG" \
-  '.number == $grupo and (.text | contains($texto)) and (.linkPreview == false)' \
+jq -e --arg grupo "$GROUP_JID" \
+  '.number == $grupo and (.text | contains("synthetic-content") and contains("synthetic-author")) and (.linkPreview == false)' \
   <<< "$payload" > /dev/null || exit 94
 printf 'enviado\n' > "$CHAMADA"
 
@@ -49,6 +51,7 @@ fi
 exit "$CURL_EXIT"
 STUB
 chmod +x "$tmp/curl"
+printf '%s\n' '{"head_commit":{"author":{"name":"synthetic-author"},"message":"synthetic-content\nsynthetic-second-line"}}' > "$tmp/event.json"
 
 provar() {
   local fase="$1" http="$2" curl_exit="$3" diagnostico="$4" log
@@ -56,7 +59,7 @@ provar() {
   log=$(env -i PATH="$tmp:/usr/bin:/bin" HOME="$tmp" RUNNER_TEMP="$tmp" \
     STATUS="$fase" HTTP_CODE="$http" CURL_EXIT="$curl_exit" CHAMADA="$tmp/chamada" \
     UAZAPI_BASE_URL=https://provider.invalid UAZAPI_TOKEN=synthetic-token GROUP_JID=synthetic-group \
-    EVENT_NAME=workflow_dispatch COMMIT_MSG=synthetic-content AUTHOR=synthetic-author \
+    EVENT_NAME=workflow_dispatch GITHUB_EVENT_PATH="$tmp/event.json" \
     RUNNER_ENVIRONMENT_=github-hosted RUNNER_NAME_=synthetic-runner RUN_ID=1 RUN_ATTEMPT=1 \
     bash --noprofile --norc -eo pipefail "$tmp/action.sh" 2>&1)
   if [[ ! -s "$tmp/chamada" || "$log" != "[notify-whatsapp] status=$fase $diagnostico" ]]; then

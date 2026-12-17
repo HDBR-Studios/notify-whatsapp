@@ -65,17 +65,26 @@ FALHAS=0
 roda() {
   local nome="$1" esperado="$2"; shift 2
   : > "$TMP/stub.log"
-  local mensagem
+  local mensagem entrada_autor='Hildelbrando Lins' entrada_commit='Merge pull request #240 from o/develop' config
+  local -a ambiente=()
+  for config in "$@"; do
+    case "$config" in
+      AUTHOR=*) entrada_autor=${config#*=} ;;
+      COMMIT_MSG=*) entrada_commit=${config#*=} ;;
+      *) ambiente+=("$config") ;;
+    esac
+  done
+  jq -n --arg author "$entrada_autor" --arg message "$entrada_commit" \
+    '{head_commit: {author: {name: $author}, message: $message}}' > "$TMP/event.json"
   : > "$TMP/payload.json"
   env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$TMP" RUNNER_TEMP="$TMP" \
     STUB_LOG="$TMP/stub.log" STUB_DIR="$TMP/fx" STUB_PAYLOAD="$TMP/payload.json" \
     STATUS=success PROJECT=teste UAZAPI_BASE_URL=https://provider.invalid GH_TOKEN=tok \
     BRANCH=staging SHA="$SHA_MERGE" REPO=o/r SERVER_URL=https://github.com \
     API_URL=https://api.github.com RUN_ID=1 RUN_ATTEMPT=1 EVENT_NAME=push \
-    ACTOR=HDBR AUTHOR="Hildelbrando Lins" \
-    COMMIT_MSG="Merge pull request #240 from o/develop" \
+    ACTOR=HDBR GITHUB_EVENT_PATH="$TMP/event.json" \
     RUNNER_NAME_="GitHub Actions 1" RUNNER_OS_=Linux RUNNER_ARCH_=X64 \
-    "$@" bash --noprofile --norc -eo pipefail "$TMP/run.sh" > "$TMP/action.log" 2>&1
+    "${ambiente[@]}" bash --noprofile --norc -eo pipefail "$TMP/run.sh" > "$TMP/action.log" 2>&1
   mensagem=$(jq -er '.text' "$TMP/payload.json")
   local linha
   linha=$(printf '%s\n' "$mensagem" | grep -m1 -F '• *Autor:*' || true)
